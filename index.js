@@ -7,15 +7,12 @@ const {
 } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 
-// ---------- CONFIG ----------
 const KEEP_ONLINE_MS = 10 * 1000;
 const AUTO_VIEW_STATUS = true;
-const AUTO_READ_MESSAGES = false;
 const AUTH_DIR = './auth_info';
-const PHONE_NUMBER = '254708795319'; // <-- put your number here, no +
-// ----------------------------
+const PHONE_NUMBER = '254708795319'; // your number, no +
 
-// --- HTTP server so Render detects an open port ---
+// --- HTTP server for Render ---
 const PORT = process.env.PORT || 10000;
 http.createServer((req, res) => {
   res.writeHead(200);
@@ -27,30 +24,37 @@ http.createServer((req, res) => {
 async function startBot() {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
   const { version } = await fetchLatestBaileysVersion();
+  console.log('Using Baileys version:', version);
 
   const sock = makeWASocket({
     version,
     auth: state,
     logger: pino({ level: 'silent' }),
-    browser: ['PresenceBot', 'Chrome', '1.0.0']
+    browser: ['Ubuntu', 'Chrome', '20.0.04'] // helps pairing/QR work
   });
 
   sock.ev.on('creds.update', saveCreds);
 
-  // Pairing code (better than QR on headless hosts)
+  // Pairing code (only if not registered)
   if (!sock.authState.creds.registered) {
     setTimeout(async () => {
       try {
         const code = await sock.requestPairingCode(PHONE_NUMBER);
         console.log('PAIRING CODE:', code);
       } catch (e) {
-        console.error('Pairing code error:', e.message);
+        console.error('Pairing error:', e.message);
       }
     }, 3000);
   }
 
   sock.ev.on('connection.update', (update) => {
-    const { connection, lastDisconnect } = update;
+    const { connection, lastDisconnect, qr } = update;
+
+    if (qr) {
+      console.log('QR CODE DATA (paste into any QR generator if needed):');
+      console.log(qr);
+    }
+
     if (connection === 'close') {
       const statusCode = lastDisconnect?.error?.output?.statusCode;
       const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
@@ -70,8 +74,6 @@ async function startBot() {
           if (msg.key.remoteJid === 'status@broadcast') {
             await sock.readMessages([msg.key]);
             console.log('👁 Viewed status from', msg.key.participant);
-          } else if (AUTO_READ_MESSAGES && !msg.key.fromMe) {
-            await sock.readMessages([msg.key]);
           }
         } catch (e) {
           console.error('Status view error:', e.message);
