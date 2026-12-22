@@ -7,10 +7,16 @@ const {
 } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 
+// ---------- CONFIG ----------
 const KEEP_ONLINE_MS = 10 * 1000;
 const AUTO_VIEW_STATUS = true;
+const AUTO_READ_MESSAGES = false;
 const AUTH_DIR = './auth_info';
 const PHONE_NUMBER = '254708795319'; // your number, no +
+
+// Friendly emojis for status reactions
+const FRIENDLY_EMOJIS = ['😍', '😂', '😮', '🙏', '👏', '🎉', '💯', '❤️', '🔥', '✨'];
+// ----------------------------
 
 // --- HTTP server for Render ---
 const PORT = process.env.PORT || 10000;
@@ -30,7 +36,7 @@ async function startBot() {
     version,
     auth: state,
     logger: pino({ level: 'silent' }),
-    browser: ['Ubuntu', 'Chrome', '20.0.04'] // helps pairing/QR work
+    browser: ['Ubuntu', 'Chrome', '20.0.04']
   });
 
   sock.ev.on('creds.update', saveCreds);
@@ -51,7 +57,7 @@ async function startBot() {
     const { connection, lastDisconnect, qr } = update;
 
     if (qr) {
-      console.log('QR CODE DATA (paste into any QR generator if needed):');
+      console.log('QR CODE DATA:');
       console.log(qr);
     }
 
@@ -67,16 +73,29 @@ async function startBot() {
     }
   });
 
+  // Auto-view statuses + react with friendly emojis
   if (AUTO_VIEW_STATUS) {
     sock.ev.on('messages.upsert', async ({ messages }) => {
       for (const msg of messages) {
         try {
           if (msg.key.remoteJid === 'status@broadcast') {
+            // 1. Mark status as read
             await sock.readMessages([msg.key]);
-            console.log('👁 Viewed status from', msg.key.participant);
+
+            // 2. Pick a random friendly emoji and react
+            const emoji = FRIENDLY_EMOJIS[Math.floor(Math.random() * FRIENDLY_EMOJIS.length)];
+
+            // 3. Send reaction to status
+            await sock.sendMessage('status@broadcast', {
+              react: { text: emoji, key: msg.key }
+            });
+
+            console.log('Reacted to status:', emoji, 'from', msg.key.participant);
+          } else if (AUTO_READ_MESSAGES && !msg.key.fromMe) {
+            await sock.readMessages([msg.key]);
           }
         } catch (e) {
-          console.error('Status view error:', e.message);
+          console.error('Status react error:', e.message);
         }
       }
     });
