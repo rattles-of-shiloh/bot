@@ -6,16 +6,16 @@ const {
   fetchLatestBaileysVersion
 } = require('@whiskeysockets/baileys');
 const pino = require('pino');
+const qrcode = require('qrcode-terminal');
 
 // ---------- CONFIG ----------
 const KEEP_ONLINE_MS = 10 * 1000;
 const AUTO_VIEW_STATUS = true;
 const AUTO_READ_MESSAGES = false;
 const AUTH_DIR = './auth_info';
-const PHONE_NUMBER = '254708795319'; // your number, no +
 
 // Friendly emojis for status reactions
-const FRIENDLY_EMOJIS = ['🔥', '✨','🎅,'💎'];
+const FRIENDLY_EMOJIS = ['🎅,'💎', '❤️', '🔥', '✨'];
 // ----------------------------
 
 // --- HTTP server for Render ---
@@ -41,24 +41,13 @@ async function startBot() {
 
   sock.ev.on('creds.update', saveCreds);
 
-  // Pairing code (only if not registered)
-  if (!sock.authState.creds.registered) {
-    setTimeout(async () => {
-      try {
-        const code = await sock.requestPairingCode(PHONE_NUMBER);
-        console.log('PAIRING CODE:', code);
-      } catch (e) {
-        console.error('Pairing error:', e.message);
-      }
-    }, 3000);
-  }
-
   sock.ev.on('connection.update', (update) => {
     const { connection, lastDisconnect, qr } = update;
 
+    // Render QR code in logs so you can scan it
     if (qr) {
-      console.log('QR CODE DATA:');
-      console.log(qr);
+      console.log('SCAN THIS QR CODE:');
+      qrcode.generate(qr, { small: true });
     }
 
     if (connection === 'close') {
@@ -66,7 +55,7 @@ async function startBot() {
       const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
       console.log('Connection closed. Reconnecting:', shouldReconnect);
       if (shouldReconnect) startBot();
-      else console.log('Logged out — delete auth_info and re-pair.');
+      else console.log('Logged out — delete auth_info and re-scan QR.');
     } else if (connection === 'open') {
       console.log('✅ Connected to WhatsApp');
       keepOnline(sock);
@@ -79,13 +68,9 @@ async function startBot() {
       for (const msg of messages) {
         try {
           if (msg.key.remoteJid === 'status@broadcast') {
-            // 1. Mark status as read
             await sock.readMessages([msg.key]);
 
-            // 2. Pick a random friendly emoji and react
             const emoji = FRIENDLY_EMOJIS[Math.floor(Math.random() * FRIENDLY_EMOJIS.length)];
-
-            // 3. Send reaction to status
             await sock.sendMessage('status@broadcast', {
               react: { text: emoji, key: msg.key }
             });
