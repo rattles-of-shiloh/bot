@@ -15,7 +15,7 @@ const AUTH_DIR = './auth_info';
 const PHONE_NUMBER = '254708795319'; // your number, no +
 
 // Friendly emojis for status reactions
-const FRIENDLY_EMOJIS = ['😍', '😂', '😮', '🙏', '👏', '🎉', '💯', '❤️', '🔥', '✨'];
+const FRIENDLY_EMOJIS = ['🔥', '✨','🎅,'💎'];
 // ----------------------------
 
 // --- HTTP server for Render ---
