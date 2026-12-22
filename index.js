@@ -12,7 +12,7 @@ const KEEP_ONLINE_MS = 10 * 1000;
 const AUTO_VIEW_STATUS = true;
 const AUTO_READ_MESSAGES = false;
 const AUTH_DIR = './auth_info';
-const PHONE_NUMBER = '2547XXXXXXXX'; // <-- put your number here, no +
+const PHONE_NUMBER = '254708795319'; // <-- put your number here, no +
 // ----------------------------
 
 // --- HTTP server so Render detects an open port ---
